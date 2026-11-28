@@ -19,6 +19,7 @@ export const config = {
   gmailRedirectUri: process.env.GMAIL_REDIRECT_URI?.trim() || 'http://localhost:3001/oauth2callback',
   gmailRefreshToken: process.env.GMAIL_REFRESH_TOKEN?.trim() || '',
   gmailLabelName: process.env.GMAIL_LABEL_NAME?.trim() || 'Job Applications',
+  gmailUseApiSend: process.env.GMAIL_USE_API_SEND?.trim().toLowerCase() === 'true',
   appAccessKey: process.env.APP_ACCESS_KEY?.trim() || '',
   resumeBase64: process.env.RESUME_BASE64?.trim() || '',
   resumePath: path.join(ROOT_DIR, 'assets', 'resume.pdf'),

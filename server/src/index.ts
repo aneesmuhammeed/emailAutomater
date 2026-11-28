@@ -9,7 +9,10 @@ import {
   sendApplicationEmail,
   validateEmailAddress,
 } from './services/emailService.js';
-import { applyJobApplicationLabel } from './services/gmailService.js';
+import {
+  applyJobApplicationLabel,
+  applyLabelToGmailMessage,
+} from './services/gmailService.js';
 import {
   addHistoryEntry,
   findDuplicateSent,
@@ -165,9 +168,11 @@ app.post('/api/send', requireAccessKey, async (req, res) => {
   }
 
   let messageId: string;
+  let sentGmailId: string | undefined;
   try {
     const sentResult = await sendApplicationEmail({ recipient, subject, body });
     messageId = sentResult.messageId;
+    sentGmailId = sentResult.gmailMessageId;
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : 'Failed to send email.';
     const failedEntry: HistoryEntry = {
@@ -192,7 +197,9 @@ app.post('/api/send', requireAccessKey, async (req, res) => {
   }
 
   try {
-    const labelResult = await applyJobApplicationLabel(messageId);
+    const labelResult = sentGmailId
+      ? await applyLabelToGmailMessage(sentGmailId)
+      : await applyJobApplicationLabel(messageId);
     const labeledEntry: HistoryEntry = {
       id: crypto.randomUUID(),
       recipient: recipient.trim(),

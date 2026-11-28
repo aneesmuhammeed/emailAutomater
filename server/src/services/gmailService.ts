@@ -93,6 +93,48 @@ async function findMessageByRfc822Id(
   );
 }
 
+export async function sendRawEmailViaGmailApi(
+  rawMime: Buffer
+): Promise<{ gmailMessageId: string }> {
+  const gmail = getGmailClient();
+  const encoded = rawMime.toString('base64url');
+
+  const res = await gmail.users.messages.send({
+    userId: 'me',
+    requestBody: {
+      raw: encoded,
+    },
+  });
+
+  if (!res.data.id) {
+    throw new Error('Gmail API send succeeded, but did not return a message ID.');
+  }
+
+  return { gmailMessageId: res.data.id };
+}
+
+export async function applyLabelToGmailMessage(
+  gmailMessageId: string
+): Promise<{ gmailMessageId: string; labelId: string; labelName: string }> {
+  const gmail = getGmailClient();
+  const labelName = config.gmailLabelName;
+  const labelId = await findOrCreateLabel(gmail, labelName);
+
+  await gmail.users.messages.modify({
+    userId: 'me',
+    id: gmailMessageId,
+    requestBody: {
+      addLabelIds: [labelId],
+    },
+  });
+
+  return {
+    gmailMessageId,
+    labelId,
+    labelName,
+  };
+}
+
 export async function applyJobApplicationLabel(
   messageId: string
 ): Promise<{ gmailMessageId: string; labelId: string; labelName: string }> {
