@@ -56,6 +56,12 @@ export function App() {
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [isSendingBatch, setIsSendingBatch] = useState(false);
   const [batchDelaySec, setBatchDelaySec] = useState(2);
+  const [searchKeywords, setSearchKeywords] = useState('Python, Backend, Intern, SDE');
+  const [searchLimit, setSearchLimit] = useState(5);
+  const [isAutoGenerating, setIsAutoGenerating] = useState(false);
+  const [autoGenStatus, setAutoGenStatus] = useState<string | undefined>();
+  const [autoGenError, setAutoGenError] = useState<string | undefined>();
+  const [geminiConfigured, setGeminiConfigured] = useState<boolean>(true);
   const stopBatchRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -103,6 +109,7 @@ export function App() {
         const data = await res.json();
         if (!active) return;
         const needsAuth = Boolean(data.requiresAuth);
+        setGeminiConfigured(Boolean(data.geminiConfigured));
         setRequiresAuth(needsAuth);
         if (!needsAuth) {
           setIsUnlocked(true);
@@ -219,6 +226,63 @@ export function App() {
     const result = parseEmailJson(rawJson);
     setEmails(result.emails);
     setParseError(result.parseError);
+  };
+
+  const handleAutoGenerate = async (e: FormEvent) => {
+    e.preventDefault();
+    setAutoGenError(undefined);
+    setAutoGenStatus(undefined);
+
+    const trimmed = searchKeywords.trim();
+    if (!trimmed) {
+      setAutoGenError('Please enter at least one keyword (e.g. Python, Backend, Intern).');
+      return;
+    }
+
+    setIsAutoGenerating(true);
+    try {
+      const res = await fetch('/api/auto-generate', {
+        method: 'POST',
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ keywords: trimmed, limit: searchLimit }),
+      });
+
+      if (res.status === 401) {
+        sessionStorage.removeItem(ACCESS_KEY_STORAGE);
+        setAccessKey('');
+        setIsUnlocked(false);
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok) {
+        setAutoGenError(data.error || 'Failed to auto-generate emails.');
+        return;
+      }
+
+      const generated = Array.isArray(data.emails) ? data.emails : [];
+      if (generated.length === 0) {
+        setAutoGenStatus(
+          data.message || 'No new matching jobs with direct contact emails were found.'
+        );
+        return;
+      }
+
+      const formattedJson = JSON.stringify(generated, null, 2);
+      setRawJson(formattedJson);
+      const parsed = parseEmailJson(formattedJson);
+      setEmails(parsed.emails);
+      setParseError(parsed.parseError);
+
+      const sourcesText = Array.isArray(data.sourcesUsed) ? data.sourcesUsed.join(' + ') : '';
+      setAutoGenStatus(
+        `Generated ${generated.length} tailored email(s) from ${sourcesText}. Review below and click Send All.`
+      );
+    } catch (err) {
+      setAutoGenError(err instanceof Error ? err.message : 'Auto-generation failed.');
+    } finally {
+      setIsAutoGenerating(false);
+    }
   };
 
   const handleClear = () => {
@@ -418,7 +482,47 @@ export function App() {
 
       <section className="card">
         <div className="card-title">
-          <span>1. Paste ChatGPT JSON</span>
+          <span>Auto-Find Jobs &amp; Generate Emails (Free AI)</span>
+        </div>
+        <form onSubmit={handleAutoGenerate} className="auto-gen-form">
+          <input
+            type="text"
+            value={searchKeywords}
+            onChange={(e) => setSearchKeywords(e.target.value)}
+            placeholder="Keywords (e.g. Python, Backend, Intern, SDE)"
+            disabled={isAutoGenerating || isSendingBatch}
+          />
+          <select
+            value={searchLimit}
+            onChange={(e) => setSearchLimit(Number(e.target.value))}
+            disabled={isAutoGenerating || isSendingBatch}
+            aria-label="Max jobs to generate"
+          >
+            <option value={3}>3 jobs</option>
+            <option value={5}>5 jobs</option>
+            <option value={10}>10 jobs</option>
+          </select>
+          <button
+            type="submit"
+            className="btn-success"
+            disabled={isAutoGenerating || isSendingBatch || !resumeStatus?.exists}
+          >
+            {isAutoGenerating ? 'Searching & Generating...' : 'Find & Generate'}
+          </button>
+        </form>
+        {!geminiConfigured && (
+          <div className="alert alert-warn">
+            Set <code>GEMINI_API_KEY</code> in <code>.env</code> (free at aistudio.google.com) to
+            enable AI email generation.
+          </div>
+        )}
+        {autoGenError && <div className="alert alert-error">{autoGenError}</div>}
+        {autoGenStatus && <div className="alert alert-info">{autoGenStatus}</div>}
+      </section>
+
+      <section className="card">
+        <div className="card-title">
+          <span>1. Paste ChatGPT JSON (or Auto-Generated)</span>
         </div>
         <textarea
           value={rawJson}

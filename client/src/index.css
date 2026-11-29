@@ -187,6 +187,31 @@ button:disabled {
   font-size: 0.9rem;
 }
 
+.auto-gen-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.auto-gen-form input {
+  flex: 1;
+  min-width: 220px;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  font-size: 0.9rem;
+}
+
+.auto-gen-form select {
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  font-size: 0.875rem;
+  background: #ffffff;
+  color: #111827;
+}
+
 .badge {
   display: inline-flex;
   align-items: center;

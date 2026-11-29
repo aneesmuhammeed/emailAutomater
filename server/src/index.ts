@@ -13,6 +13,8 @@ import {
   applyJobApplicationLabel,
   applyLabelToGmailMessage,
 } from './services/gmailService.js';
+import { generateApplicationEmails } from './services/aiService.js';
+import { searchJobPostings } from './services/jobSearchService.js';
 import {
   addHistoryEntry,
   findDuplicateSent,
@@ -65,6 +67,8 @@ app.get('/api/health', (_req, res) => {
     oauthConfigured: Boolean(
       config.gmailClientId && config.gmailClientSecret && config.gmailRefreshToken
     ),
+    geminiConfigured: Boolean(config.geminiApiKey),
+    tavilyConfigured: Boolean(config.tavilyApiKey),
     labelName: config.gmailLabelName,
   });
 });
@@ -113,6 +117,39 @@ app.post(
 
 app.get('/api/history', requireAccessKey, (_req, res) => {
   res.json({ history: getHistory() });
+});
+
+app.post('/api/auto-generate', requireAccessKey, async (req, res) => {
+  const keywords = typeof req.body?.keywords === 'string' ? req.body.keywords.trim() : '';
+  const limit = typeof req.body?.limit === 'number' ? req.body.limit : 5;
+
+  if (!keywords) {
+    res.status(400).json({ error: 'Please enter search keywords (e.g. "Python Backend Intern").' });
+    return;
+  }
+
+  try {
+    const { jobs, sourcesUsed } = await searchJobPostings(keywords, limit);
+    if (jobs.length === 0) {
+      res.json({
+        emails: [],
+        matchedCount: 0,
+        sourcesUsed,
+        message: 'No new job postings with direct contact emails matched your keywords.',
+      });
+      return;
+    }
+
+    const emails = await generateApplicationEmails(jobs);
+    res.json({
+      emails,
+      matchedCount: jobs.length,
+      sourcesUsed,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Auto-generation failed.';
+    res.status(500).json({ error: message });
+  }
 });
 
 app.post('/api/send', requireAccessKey, async (req, res) => {
