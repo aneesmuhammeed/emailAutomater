@@ -5,6 +5,15 @@ import { ResumeStatus } from '../types.js';
 import { sendRawEmailViaGmailApi } from './gmailService.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const SIGNATURE_PHONE = '+91 8078830836';
+
+function appendPhoneToBody(body: string): string {
+  const trimmed = body.trimEnd();
+  if (trimmed.endsWith(SIGNATURE_PHONE)) {
+    return trimmed;
+  }
+  return `${trimmed}\n\n${SIGNATURE_PHONE}`;
+}
 
 export function validateEmailAddress(email: string): boolean {
   return EMAIL_REGEX.test(email.trim());
@@ -97,7 +106,7 @@ export async function sendApplicationEmail(params: {
     from: config.gmailUser,
     to: recipient.trim(),
     subject: subject.trim(),
-    text: body,
+    text: appendPhoneToBody(body),
     attachments: [
       {
         filename: 'resume.pdf',
