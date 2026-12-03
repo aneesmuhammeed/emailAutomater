@@ -106,6 +106,7 @@ export async function sendApplicationEmail(params: {
     from: config.gmailUser,
     to: recipient.trim(),
     subject: subject.trim(),
+    text: body,
     text: appendPhoneToBody(body),
     attachments: [
       {
